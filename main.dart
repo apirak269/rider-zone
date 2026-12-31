@@ -115,6 +115,7 @@ class _HomeState extends State<Home> {
   }
 
   Widget frame(String title, List<Widget> items) => Card.outlined(
+        color: Colors.transparent,
         margin: const EdgeInsets.only(bottom: 12),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -144,44 +145,53 @@ class _HomeState extends State<Home> {
             ),
           ],
         ),
-        body: ListView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom),
-          children: [
-            Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
-            if (zones.isNotEmpty)
-              frame('แผนที่', [
-                SizedBox(
-                  height: 380,
-                  child: ClipRect(
-                    child: GestureDetector(
-                      onDoubleTapDown: (d) => tapAt = d.localPosition,
-                      onDoubleTap: toggleZoom,
-                      child: InteractiveViewer(
-                        transformationController: zoom,
-                        maxScale: 8,
-                        child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
+        body: Container(
+          decoration: const BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage('assets/bg.png'),
+              fit: BoxFit.contain,
+              opacity: 0.08,
+            ),
+          ),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom),
+            children: [
+              Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
+              if (zones.isNotEmpty)
+                frame('แผนที่', [
+                  SizedBox(
+                    height: 380,
+                    child: ClipRect(
+                      child: GestureDetector(
+                        onDoubleTapDown: (d) => tapAt = d.localPosition,
+                        onDoubleTap: toggleZoom,
+                        child: InteractiveViewer(
+                          transformationController: zoom,
+                          maxScale: 8,
+                          child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ]),
+              frame('เลือกสีที่รับงาน', [
+                for (final e in colors.entries)
+                  CheckboxListTile(
+                    title: Text('สี${e.value.$1}'),
+                    secondary: Icon(Icons.square, color: e.value.$2),
+                    value: picked.contains(e.key),
+                    onChanged: (v) => setState(() {
+                      v! ? picked.add(e.key) : picked.remove(e.key);
+                      last = null;
+                    }),
+                  ),
               ]),
-            frame('เลือกสีที่รับงาน', [
-              for (final e in colors.entries)
-                CheckboxListTile(
-                  title: Text('สี${e.value.$1}'),
-                  secondary: Icon(Icons.square, color: e.value.$2),
-                  value: picked.contains(e.key),
-                  onChanged: (v) => setState(() {
-                    v! ? picked.add(e.key) : picked.remove(e.key);
-                    last = null;
-                  }),
-                ),
-            ]),
-            frame('ควบคุมการเตือน', [
-              FilledButton(onPressed: start, child: const Text('เริ่มเตือน')),
-              OutlinedButton(onPressed: stop, child: const Text('หยุดเตือน')),
-            ]),
-          ],
+              frame('ควบคุมการเตือน', [
+                FilledButton(onPressed: start, child: const Text('เริ่มเตือน')),
+                OutlinedButton(onPressed: stop, child: const Text('หยุดเตือน')),
+              ]),
+            ],
+          ),
         ),
       );
 }

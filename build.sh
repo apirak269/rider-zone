@@ -3,12 +3,13 @@ set -e
 flutter create --platforms=android --org com.rider rider_zone
 cp main.dart rider_zone/lib/main.dart
 mkdir -p rider_zone/assets && cp zones.json rider_zone/assets/
+if [ -f bg.png ]; then cp bg.png rider_zone/assets/; fi
 cd rider_zone
 rm -rf test
 flutter pub add geolocator:^13.0.0 flutter_tts:^4.0.0
 python3 - <<'PY'
 p='pubspec.yaml';s=open(p).read()
-s=s.replace('  uses-material-design: true\n','  uses-material-design: true\n  assets:\n    - assets/zones.json\n')
+s=s.replace('  uses-material-design: true\n','  uses-material-design: true\n  assets:\n    - assets/\n')
 open(p,'w').write(s)
 p='android/app/src/main/AndroidManifest.xml';s=open(p).read()
 perms=''.join(f'    <uses-permission android:name="android.permission.{n}"/>\n' for n in ['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_LOCATION','WAKE_LOCK','POST_NOTIFICATIONS'])
