@@ -27,11 +27,12 @@ class _HomeState extends State<Home> {
   StreamSubscription<Position>? sub;
   String status = 'ยังไม่เริ่ม';
   String? last;
+  Position? pos;
 
   @override
   void initState() {
     super.initState();
-    rootBundle.loadString('assets/zones.json').then((s) => zones = jsonDecode(s));
+    rootBundle.loadString('assets/zones.json').then((s) => setState(() => zones = jsonDecode(s)));
     tts.setLanguage('th-TH');
   }
 
@@ -46,6 +47,7 @@ class _HomeState extends State<Home> {
 
   void onPosition(Position p) {
     if (p.accuracy > 200) return;
+    pos = p;
     final found = zones.where((z) => inside(p.longitude, p.latitude, z[2]));
     final z = found.isEmpty ? null : found.first;
     final ok = z != null && picked.contains(z[1]);
@@ -103,6 +105,16 @@ class _HomeState extends State<Home> {
         appBar: AppBar(title: const Text('เตือนเขตวิ่งงาน')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
+          if (zones.isNotEmpty)
+            SizedBox(
+              height: 380,
+              child: ClipRect(
+                child: InteractiveViewer(
+                  maxScale: 8,
+                  child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
+                ),
+              ),
+            ),
           for (final e in colors.entries)
             CheckboxListTile(
               title: Text('สี${e.value.$1}'),
@@ -117,4 +129,55 @@ class _HomeState extends State<Home> {
           OutlinedButton(onPressed: stop, child: const Text('หยุดเตือน')),
         ]),
       );
+}
+
+class MapPainter extends CustomPainter {
+  MapPainter(this.zones, this.pos);
+  final List zones;
+  final Position? pos;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    var x0 = 999.0, x1 = -999.0, y0 = 999.0, y1 = -999.0;
+    for (final z in zones) {
+      for (final p in z[2]) {
+        if (p[0] < x0) x0 = p[0] * 1.0;
+        if (p[0] > x1) x1 = p[0] * 1.0;
+        if (p[1] < y0) y0 = p[1] * 1.0;
+        if (p[1] > y1) y1 = p[1] * 1.0;
+      }
+    }
+    final kx = size.width / (x1 - x0), ky = size.height / ((y1 - y0) * 1.03);
+    final k = kx < ky ? kx : ky;
+    Offset xy(num x, num y) => Offset((x - x0) * k, (y1 - y) * k * 1.03);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.5
+      ..color = Colors.black54;
+    for (final z in zones) {
+      final pts = [for (final p in z[2]) xy(p[0], p[1])];
+      final path = Path()..addPolygon(pts, true);
+      canvas.drawPath(path, Paint()..color = colors[z[1]]!.$2);
+      canvas.drawPath(path, edge);
+    }
+    for (final z in zones) {
+      final path = Path()..addPolygon([for (final p in z[2]) xy(p[0], p[1])], true);
+      final box = path.getBounds();
+      final name = (z[0] as String).replaceFirst('เขต', '');
+      final fit = box.width / (name.length * 0.65);
+      final text = TextPainter(
+        text: TextSpan(text: name, style: TextStyle(color: Colors.black, fontSize: fit < 5 ? fit : 5)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      text.paint(canvas, box.center - Offset(text.width / 2, text.height / 2));
+    }
+    if (pos != null) {
+      final me = xy(pos!.longitude, pos!.latitude);
+      canvas.drawCircle(me, 6, Paint()..color = Colors.white);
+      canvas.drawCircle(me, 4, Paint()..color = Colors.red);
+    }
+  }
+
+  @override
+  bool shouldRepaint(MapPainter old) => true;
 }
