@@ -102,7 +102,19 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('เตือนเขตวิ่งงาน')),
+        appBar: AppBar(
+  title: const Text('เตือนเขตวิ่งงาน'),
+  actions: [
+    IconButton(
+      icon: const Icon(Icons.info_outline),
+      onPressed: () => showAboutDialog(
+        context: context,
+        applicationName: 'เตือนเขตวิ่งงาน',
+        children: const [Text('พัฒนาโดย ไลน์แมนมาแว้ว')],
+      ),
+    ),
+  ],
+),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
           if (zones.isNotEmpty)
