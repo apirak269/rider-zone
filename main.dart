@@ -101,48 +101,72 @@ class _HomeState extends State<Home> {
   }
 
   @override
+    Widget frame(String title, List<Widget> items) => Card.outlined(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Divider(),
+              ...items,
+            ],
+          ),
+        ),
+      );
+
+  @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-  title: const Text('เตือนเขตวิ่งงาน'),
-  actions: [
-    IconButton(
-      icon: const Icon(Icons.info_outline),
-      onPressed: () => showAboutDialog(
-        context: context,
-        applicationName: 'เตือนเขตวิ่งงาน',
-        children: const [Text('พัฒนาโดย ไลน์แมนมาแว้ว')],
-      ),
-    ),
-  ],
-),
-          body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom), children: [
-          Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
-          if (zones.isNotEmpty)
-            SizedBox(
-              height: 380,
-              child: ClipRect(
-                child: InteractiveViewer(
-                  maxScale: 8,
-                  child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
-                ),
+          title: const Text('เตือนเขตวิ่งงาน'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.info_outline),
+              onPressed: () => showAboutDialog(
+                context: context,
+                applicationName: 'เตือนเขตวิ่งงาน',
+                children: const [Text('พัฒนาโดย ไลน์แมนมาแว้ว 😎')],
               ),
             ),
-          for (final e in colors.entries)
-            CheckboxListTile(
-              title: Text('สี${e.value.$1}'),
-              secondary: Icon(Icons.square, color: e.value.$2),
-              value: picked.contains(e.key),
-              onChanged: (v) => setState(() {
-                v! ? picked.add(e.key) : picked.remove(e.key);
-                last = null;
-              }),
-            ),
-          FilledButton(onPressed: start, child: const Text('เริ่มเตือน')),
-          OutlinedButton(onPressed: stop, child: const Text('หยุดเตือน')),
-        ]),
+          ],
+        ),
+        body: ListView(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom),
+          children: [
+            Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
+            if (zones.isNotEmpty)
+              frame('แผนที่', [
+                SizedBox(
+                  height: 380,
+                  child: ClipRect(
+                    child: InteractiveViewer(
+                      maxScale: 8,
+                      child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
+                    ),
+                  ),
+                ),
+              ]),
+            frame('เลือกสีที่รับงาน', [
+              for (final e in colors.entries)
+                CheckboxListTile(
+                  title: Text('สี${e.value.$1}'),
+                  secondary: Icon(Icons.square, color: e.value.$2),
+                  value: picked.contains(e.key),
+                  onChanged: (v) => setState(() {
+                    v! ? picked.add(e.key) : picked.remove(e.key);
+                    last = null;
+                  }),
+                ),
+            ]),
+            frame('ควบคุมการเตือน', [
+              FilledButton(onPressed: start, child: const Text('เริ่มเตือน')),
+              OutlinedButton(onPressed: stop, child: const Text('หยุดเตือน')),
+            ]),
+          ],
+        ),
       );
 }
-
 class MapPainter extends CustomPainter {
   MapPainter(this.zones, this.pos);
   final List zones;
