@@ -28,6 +28,8 @@ class _HomeState extends State<Home> {
   String status = 'ยังไม่เริ่ม';
   String? last;
   Position? pos;
+  final zoom = TransformationController();
+  Offset tapAt = Offset.zero;
 
   @override
   void initState() {
@@ -100,8 +102,19 @@ class _HomeState extends State<Home> {
     setState(() => status = 'หยุดเตือนแล้ว');
   }
 
-  @override
-    Widget frame(String title, List<Widget> items) => Card.outlined(
+  void toggleZoom() {
+    final now = zoom.value.getMaxScaleOnAxis();
+    if (now > 4) {
+      zoom.value = Matrix4.identity();
+      return;
+    }
+    final p = zoom.toScene(tapAt);
+    final n = now * 2.5 > 8 ? 8.0 : now * 2.5;
+    zoom.value = Matrix4(n, 0, 0, 0, 0, n, 0, 0, 0, 0, 1, 0,
+        tapAt.dx - p.dx * n, tapAt.dy - p.dy * n, 0, 1);
+  }
+
+  Widget frame(String title, List<Widget> items) => Card.outlined(
         margin: const EdgeInsets.only(bottom: 12),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -140,9 +153,14 @@ class _HomeState extends State<Home> {
                 SizedBox(
                   height: 380,
                   child: ClipRect(
-                    child: InteractiveViewer(
-                      maxScale: 8,
-                      child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
+                    child: GestureDetector(
+                      onDoubleTapDown: (d) => tapAt = d.localPosition,
+                      onDoubleTap: toggleZoom,
+                      child: InteractiveViewer(
+                        transformationController: zoom,
+                        maxScale: 8,
+                        child: CustomPaint(size: Size.infinite, painter: MapPainter(zones, pos)),
+                      ),
                     ),
                   ),
                 ),
@@ -200,11 +218,15 @@ class MapPainter extends CustomPainter {
       final path = Path()..addPolygon([for (final p in z[2]) xy(p[0], p[1])], true);
       final box = path.getBounds();
       final name = (z[0] as String).replaceFirst('เขต', '');
-      final fit = box.width / (name.length * 0.65);
-      final text = TextPainter(
-        text: TextSpan(text: name, style: TextStyle(color: Colors.black, fontSize: fit < 5 ? fit : 5)),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final text = TextPainter(textDirection: TextDirection.ltr);
+      void layout(double fontSize) {
+        text.text = TextSpan(text: name, style: TextStyle(color: Colors.black, fontSize: fontSize));
+        text.layout();
+      }
+      layout(5);
+      final w = box.width * 0.7 / text.width, h = box.height * 0.6 / text.height;
+      final r = w < h ? w : h;
+      if (r < 1) layout(5 * r);
       text.paint(canvas, box.center - Offset(text.width / 2, text.height / 2));
     }
     if (pos != null) {
