@@ -115,7 +115,7 @@ class _HomeState extends State<Home> {
     ),
   ],
 ),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+          body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom), children: [
           Text(status, style: const TextStyle(fontSize: 24), textAlign: TextAlign.center),
           if (zones.isNotEmpty)
             SizedBox(
