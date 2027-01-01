@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -22,6 +23,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   final tts = FlutterTts();
+  final notif = FlutterLocalNotificationsPlugin();
   final picked = {...colors.keys};
   List zones = [];
   StreamSubscription<Position>? sub;
@@ -30,12 +32,134 @@ class _HomeState extends State<Home> {
   Position? pos;
   final zoom = TransformationController();
   Offset tapAt = Offset.zero;
+  OverlayEntry? _banner;
+  Timer? _bannerTimer;
+  bool _notifReady = false;
 
   @override
   void initState() {
     super.initState();
     rootBundle.loadString('assets/zones.json').then((s) => setState(() => zones = jsonDecode(s)));
     tts.setLanguage('th-TH');
+    initNotif();
+  }
+
+  @override
+  void dispose() {
+    hideBanner();
+    sub?.cancel();
+    zoom.dispose();
+    super.dispose();
+  }
+
+  Future<void> initNotif() async {
+    try {
+      const init = InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      );
+      await notif.initialize(settings: init);
+      _notifReady = true;
+    } catch (_) {}
+  }
+
+  void hideBanner() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    _banner?.remove();
+    _banner = null;
+  }
+
+  void showInAppAlert(String title, String body, Color accent, bool inPicked) {
+    if (!mounted) return;
+    hideBanner();
+    final entry = OverlayEntry(
+      builder: (ctx) => Positioned(
+        top: MediaQuery.of(ctx).padding.top + 8,
+        left: 12,
+        right: 12,
+        child: Material(
+          color: Colors.transparent,
+          child: Dismissible(
+            key: UniqueKey(),
+            direction: DismissDirection.up,
+            onDismissed: (_) => hideBanner(),
+            child: InkWell(
+              onTap: hideBanner,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: inPicked ? const Color(0xFF2E7D32) : const Color(0xFFE65100), width: 1.5),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, 6)),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(width: 8, color: accent),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1D1B20)),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                body,
+                                style: const TextStyle(fontSize: 13, color: Color(0xFF49454F)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20, color: Color(0xFF49454F)),
+                        onPressed: hideBanner,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    _banner = entry;
+    Overlay.of(context).insert(entry);
+    _bannerTimer = Timer(const Duration(seconds: 4), hideBanner);
+  }
+
+  Future<void> showSystemNotif(String title, String body, Color accent) async {
+    if (!_notifReady) return;
+    try {
+      await notif.show(
+        id: 1001,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'zone_change',
+            'แจ้งเตือนเปลี่ยนเขต',
+            channelDescription: 'เด้งแจ้งเตือนเมื่อขับเข้าเขตใหม่',
+            importance: Importance.max,
+            priority: Priority.high,
+            color: accent,
+            playSound: true,
+            enableVibration: true,
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 
   bool inside(double x, double y, List r) {
@@ -56,10 +180,17 @@ class _HomeState extends State<Home> {
     final text = z == null
         ? 'ออกนอกพื้นที่'
         : '${z[0]} สี${colors[z[1]]!.$1} ${ok ? "อยู่ในเขตรับงาน" : "นอกเขตที่เลือก"}';
-    final key = '${z?[1]}$ok';
+    final key = '${z?[0]}|${z?[1]}|$ok';
     if (key != last) {
       tts.speak(text);
       HapticFeedback.vibrate();
+      final title = z == null ? 'ออกนอกพื้นที่' : 'เปลี่ยนเข้า ${z[0]}';
+      final body = z == null
+          ? 'ตำแหน่งปัจจุบันอยู่นอกเขตทั้งหมด'
+          : 'สี${colors[z[1]]!.$1} • ${ok ? "อยู่ในเขตรับงาน" : "นอกเขตที่เลือก"}';
+      final accent = z == null ? Colors.grey : colors[z[1]]!.$2;
+      showInAppAlert(title, body, accent, ok);
+      showSystemNotif(title, body, accent);
     }
     last = key;
     setState(() => status = text);
@@ -80,6 +211,9 @@ class _HomeState extends State<Home> {
       return;
     }
     if (sub != null) return;
+    await notif
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
     last = null;
     setState(() => status = 'กำลังหาพิกัด…');
     sub = Geolocator.getPositionStream(
@@ -98,6 +232,7 @@ class _HomeState extends State<Home> {
   Future<void> stop() async {
     await sub?.cancel();
     sub = null;
+    hideBanner();
     await tts.stop();
     setState(() => status = 'หยุดเตือนแล้ว');
   }
